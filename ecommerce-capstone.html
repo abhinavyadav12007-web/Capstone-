@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAUS — Design Objects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=Bebas+Neue&display=swap" rel="stylesheet">
+
+<style>
+/* ═══════════════════════════════════════
+   HAUS — Modular Architecture
+   Modules: Router | Store | Catalog | Cart | Product | Search
+═══════════════════════════════════════ */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --cream: #f5f0e8;
+  --paper: #ede8dc;
+  --ink:   #1a1712;
+  --warm:  #8b6f4e;
+  --rust:  #c4622d;
+  --sage:  #6b7c5c;
+  --gold:  #c9a84c;
+  --muted: #9a9286;
+  --border:#d4cdbf;
+  --card:  #faf7f2;
+  --r: 4px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  cursor: default;
+}
+
+/* ── Grain overlay ── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.4;
+}
+
+/* ════════════════════════════════
+   LAYOUT
+════════════════════════════════ */
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── Topbar ── */
+#topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--ink);
+  color: var(--cream);
+  display: flex; align-items: center;
+  padding: 0 2rem;
+  height: 56px;
+  gap: 2rem;
+  border-bottom: 1px solid #2e2b26;
+}
+.logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.8rem;
+  letter-spacing: 0.12em;
+  color: var(--cream);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.logo span { color: var(--gold); }
+
+.nav-links {
+  display: flex; gap: 1.5rem; align-items: center;
+  flex: 1;
+}
+.nav-link {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s;
+  white-space: nowrap;
+}
+.nav-link:hover, .nav-link.active { color: var(--cream); }
+
+.topbar-right {
+  display: flex; align-items: center; gap: 1rem;
+  margin-left: auto;
+}
+
+/* Search bar */
+.search-wrap {
+  position: relative;
+  display: flex; align-items: center;
+}
+#globalSearch {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 30px;
+  padding: 0.4rem 1rem 0.4rem 2rem;
+  color: var(--cream);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  outline: none;
+  width: 180px;
+  transition: width 0.3s, border-color 0.2s;
+}
+#globalSearch::placeholder { color: rgba(255,255,255,0.3); }
+#globalSearch:focus { width: 240px; border-color: var(--gold); }
+.search-icon {
+  position: absolute; left: 0.6rem;
+  font-size: 0.9rem; color: var(--muted);
+  pointer-events: none;
+}
+
+/* Cart button */
+#cartBtn {
+  display: flex; align-items: center; gap: 0.4rem;
+  background: var(--rust);
+  border: none;
+  border-radius: 30px;
+  padding: 0.4rem 1rem;
+  color: #fff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  white-space: nowrap;
+}
+#cartBtn:hover { background: #d4713a; }
+#cartBtn:active { transform: scale(0.97); }
+.cart-count {
+  background: var(--gold);
+  color: var(--ink);
+  border-radius: 50%;
+  width: 18px; height: 18px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.2s;
+}
+.cart-count.bump { transform: scale(1.4); }
+
+/* ── Page container ── */
+#page { flex: 1; }
+
+/* ════════════════════════════════
+   HOME / HERO
+════════════════════════════════ */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 420px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+.hero-left {
+  background: var(--ink);
+  padding: 4rem 3rem;
+  display: flex; flex-direction: column; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.hero-left::before {
+  content: 'HAUS';
+  position: absolute;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 14rem;
+  color: rgba(255,255,255,0.03);
+  top: -2rem; left: -1rem;
+  pointer-events: none;
+  line-height: 1;
+}
+.hero-eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 1.2rem;
+}
+.hero-h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(2.4rem, 5vw, 3.8rem);
+  font-weight: 300;
+  line-height: 1.1;
+  color: var(--cream);
+  margin-bottom: 1.2rem;
+}
+.hero-h1 em { font-style: italic; color: var(--gold); }
+.hero-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  max-width: 320px;
+  line-height: 1.7;
+  margin-bottom: 2rem;
+}
+.hero-cta {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: var(--rust);
+  color: #fff;
+  border: none;
+  border-radius: var(--r);
+  padding: 0.75rem 1.6rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  align-self: flex-start;
+}
+.hero-cta:hover { background: #d4713a; }
+.hero-right {
+  background: var(--paper);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1px;
+  background-color: var(--border);
+}
+.hero-tile {
+  background: var(--paper);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 1.5rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  text-align: center;
+}
+.hero-tile:hover { background: var(--cream); }
+.hero-tile-icon { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.hero-tile-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Featured strip */
+.featured-strip {
+  padding: 3rem 2rem;
+  border-bottom: 1px solid var(--border);
+}
+.section-header {
+  display: flex; align-items: baseline; gap: 1rem;
+  margin-bottom: 2rem;
+}
+.section-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.8rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.section-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.strip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1.5rem;
+}
+
+/* ════════════════════════════════
+   PRODUCT CARD
+════════════════════════════════ */
+.product-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  animation: cardIn 0.4s ease both;
+}
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(26,23,18,0.12);
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.card-img {
+  width: 100%; aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  padding: 1.5rem;
+  font-size: 4rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.3s;
+}
+.product-card:hover .card-img { transform: scale(1.04); }
+.card-body { padding: 1rem; }
+.card-cat {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+.card-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+.card-price-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.5rem;
+}
+.card-price {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+.card-price .was {
+  text-decoration: line-through;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  margin-right: 4px;
+}
+.add-to-cart {
+  background: var(--ink);
+  color: var(--cream);
+  border: none;
+  border-radius: 3px;
+  padding: 0.35rem 0.7rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.add-to-cart:hover { background: var(--rust); }
+
+/* Badge */
+.card-badge {
+  position: absolute; top: 0.6rem; left: 0.6rem;
+  background: var(--rust);
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: 2px;
+}
+.card-wrap { position: relative; }
+
+/* ════════════════════════════════
+   CATALOG PAGE
+════════════════════════════════ */
+.catalog-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 0;
+  min-height: calc(100vh - 56px);
+}
+@media (max-width: 640px) {
+  .catalog-layout { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+}
+
+/* Sidebar */
+.sidebar {
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  padding: 2rem 1.5rem;
+  position: sticky;
+  top: 56px;
+  height: calc(100vh - 56px);
+  overflow-y: auto;
+}
+.sidebar-section { margin-bottom: 2rem; }
+.sidebar-title {
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.8rem;
+}
+.filter-option {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+  transition: color 0.15s;
+  font-size: 0.82rem;
+}
+.filter-option:hover { color: var(--rust); }
+.filter-option input[type=checkbox] { accent-color: var(--rust); }
+.filter-option.cat-btn {
+  padding: 0.4rem 0.6rem;
+  border-radius: 3px;
+  border: 1px solid transparent;
+}
+.filter-option.cat-btn.active {
+  background: var(--ink);
+  color: var(--cream);
+  border-color: var(--ink);
+}
+.price-row {
+  display: flex; gap: 0.5rem; align-items: center;
+  font-size: 0.78rem; color: var(--muted);
+}
+#priceRange {
+  width: 100%; accent-color: var(--rust);
+  margin-top: 0.5rem;
+}
+
+/* Catalog main */
+.catalog-main { padding: 2rem; }
+.catalog-toolbar {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+.result-count { font-size: 0.78rem; color: var(--muted); }
+.sort-select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 0.4rem 0.8rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  color: var(--ink);
+  outline: none;
+  cursor: pointer;
+  margin-left: auto;
+}
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 1.2rem;
+}
+
+/* ════════════════════════════════
+   PRODUCT DETAIL
+════════════════════════════════ */
+.product-detail {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 3rem 2rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4rem;
+  animation: fadeIn 0.4s ease;
+}
+@media (max-width: 640px) {
+  .product-detail { grid-template-columns: 1fr; gap: 2rem; padding: 1.5rem; }
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.detail-img-wrap {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  aspect-ratio: 1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9rem;
+  position: sticky; top: 80px;
+}
+.detail-breadcrumb {
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+  cursor: pointer;
+}
+.detail-breadcrumb span:hover { color: var(--rust); }
+.detail-category {
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--warm);
+  margin-bottom: 0.5rem;
+}
+.detail-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.1;
+  margin-bottom: 1rem;
+}
+.detail-rating {
+  display: flex; align-items: center; gap: 0.4rem;
+  margin-bottom: 1.2rem;
+  font-size: 0.78rem; color: var(--muted);
+}
+.stars { color: var(--gold); letter-spacing: -2px; }
+.detail-price {
+  font-size: 2rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.detail-was {
+  font-size: 0.82rem; color: var(--muted);
+  text-decoration: line-through;
+  margin-bottom: 1.5rem;
+}
+.detail-desc {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.05rem;
+  line-height: 1.8;
+  color: #4a4540;
+  margin-bottom: 1.8rem;
+}
+.qty-row {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+.qty-ctrl {
+  display: flex; align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.qty-btn {
+  background: var(--paper);
+  border: none;
+  padding: 0.5rem 0.8rem;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.qty-btn:hover { background: var(--border); }
+.qty-val {
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-width: 40px;
+  text-align: center;
+}
+.detail-add-btn {
+  flex: 1;
+  background: var(--ink);
+  color: var(--cream);
+  border: none;
+  border-radius: var(--r);
+  padding: 0.75rem 1.5rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.detail-add-btn:hover { background: var(--rust); }
+.detail-tags {
+  display: flex; flex-wrap: wrap; gap: 0.4rem;
+  margin-top: 1.5rem;
+}
+.tag {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ════════════════════════════════
+   CART DRAWER
+════════════════════════════════ */
+.cart-overlay {
+  position: fixed; inset: 0;
+  background: rgba(26,23,18,0.5);
+  z-index: 200;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.3s;
+}
+.cart-overlay.open { opacity: 1; pointer-events: all; }
+
+.cart-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(420px, 100vw);
+  background: var(--cream);
+  z-index: 201;
+  transform: translateX(100%);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex; flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+.cart-drawer.open { transform: translateX(0); }
+
+.cart-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--ink);
+  color: var(--cream);
+}
+.cart-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+}
+.close-btn {
+  background: rgba(255,255,255,0.08);
+  border: none; border-radius: 50%;
+  width: 32px; height: 32px;
+  color: var(--cream);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+}
+.close-btn:hover { background: rgba(255,255,255,0.15); }
+
+.cart-items { flex: 1; overflow-y: auto; padding: 1rem; }
+.cart-empty {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--muted);
+  font-style: italic;
+}
+.cart-empty-icon { font-size: 3rem; display: block; margin-bottom: 1rem; opacity: 0.3; }
+
+.cart-item {
+  display: flex; gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--card);
+  margin-bottom: 0.7rem;
+  animation: slideInR 0.25s ease;
+}
+@keyframes slideInR {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.ci-emoji {
+  font-size: 2.4rem;
+  background: var(--paper);
+  border-radius: 4px;
+  width: 60px; height: 60px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.ci-info { flex: 1; }
+.ci-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.ci-price { font-size: 0.82rem; color: var(--warm); font-weight: 600; }
+.ci-controls {
+  display: flex; align-items: center; gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.ci-btn {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  width: 24px; height: 24px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.1s;
+}
+.ci-btn:hover { background: var(--border); }
+.ci-qty { font-size: 0.82rem; font-weight: 600; min-width: 20px; text-align: center; }
+.ci-remove {
+  background: none; border: none;
+  color: var(--muted); cursor: pointer;
+  font-size: 0.9rem;
+  margin-left: auto;
+  transition: color 0.1s;
+}
+.ci-remove:hover { color: var(--rust); }
+
+.cart-footer {
+  padding: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.cart-subtotal {
+  display: flex; justify-content: space-between;
+  font-size: 0.82rem; margin-bottom: 0.4rem;
+}
+.cart-total {
+  display: flex; justify-content: space-between;
+  font-size: 1.2rem; font-weight: 600;
+  margin-bottom: 1.2rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  font-family: 'Cormorant Garamond', serif;
+}
+.checkout-btn {
+  width: 100%;
+  background: var(--rust);
+  color: #fff;
+  border: none;
+  border-radius: var(--r);
+  padding: 1rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.checkout-btn:hover { background: #d4713a; }
+
+/* ════════════════════════════════
+   FOOTER
+════════════════════════════════ */
+footer {
+  background: var(--ink);
+  color: var(--muted);
+  padding: 3rem 2rem 2rem;
+  margin-top: auto;
+  border-top: 1px solid #2e2b26;
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 640px) { .footer-grid { grid-template-columns: 1fr 1fr; } }
+.footer-brand { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; color: var(--cream); letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+.footer-tagline { font-size: 0.78rem; line-height: 1.6; }
+.footer-col-title { font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cream); margin-bottom: 0.8rem; }
+.footer-link { display: block; font-size: 0.78rem; color: var(--muted); padding: 0.25rem 0; cursor: pointer; transition: color 0.15s; }
+.footer-link:hover { color: var(--gold); }
+.footer-bottom { border-top: 1px solid #2e2b26; padding-top: 1.2rem; display: flex; justify-content: space-between; font-size: 0.68rem; }
+
+/* ════════════════════════════════
+   TOAST
+════════════════════════════════ */
+#toast {
+  position: fixed;
+  bottom: 2rem; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: 30px;
+  padding: 0.6rem 1.4rem;
+  font-size: 0.8rem;
+  z-index: 300;
+  transition: transform 0.3s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ════════════════════════════════
+   SEARCH RESULTS PAGE
+════════════════════════════════ */
+.search-page { padding: 2.5rem 2rem; max-width: 1200px; margin: 0 auto; }
+.search-heading {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.6rem;
+  font-weight: 400;
+  margin-bottom: 0.5rem;
+}
+.no-results { text-align: center; padding: 4rem; color: var(--muted); font-style: italic; }
+
+/* ════════════════════════════════
+   UTILITY
+════════════════════════════════ */
+.back-btn {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  background: none; border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 0.4rem 0.9rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.75rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-bottom: 1.5rem;
+}
+.back-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+/* Pulse animation for cart */
+@keyframes pulse-cart {
+  0%   { box-shadow: 0 0 0 0 rgba(196,98,45,0.5); }
+  100% { box-shadow: 0 0 0 10px rgba(196,98,45,0); }
+}
+.cart-pulse { animation: pulse-cart 0.4s ease; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Top bar ── -->
+  <nav id="topbar">
+    <div class="logo" data-route="home">HAUS<span>.</span></div>
+    <div class="nav-links">
+      <span class="nav-link" data-route="catalog">Catalog</span>
+      <span class="nav-link" data-route="catalog" data-cat="Furniture">Furniture</span>
+      <span class="nav-link" data-route="catalog" data-cat="Lighting">Lighting</span>
+      <span class="nav-link" data-route="catalog" data-cat="Ceramics">Ceramics</span>
+      <span class="nav-link" data-route="catalog" data-cat="Textiles">Textiles</span>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="globalSearch" placeholder="Search objects…">
+      </div>
+      <button id="cartBtn">🛍 Cart <span class="cart-count" id="cartCount">0</span></button>
+    </div>
+  </nav>
+
+  <!-- ── Page outlet ── -->
+  <main id="page"></main>
+
+  <!-- ── Footer ── -->
+  <footer>
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand">HAUS.</div>
+        <p class="footer-tagline">Curated design objects for considered living. Every piece selected for its craft, material honesty, and enduring form.</p>
+      </div>
+      <div>
+        <div class="footer-col-title">Explore</div>
+        <span class="footer-link" data-route="catalog">All Objects</span>
+        <span class="footer-link" data-route="catalog" data-cat="Furniture">Furniture</span>
+        <span class="footer-link" data-route="catalog" data-cat="Lighting">Lighting</span>
+        <span class="footer-link" data-route="catalog" data-cat="Ceramics">Ceramics</span>
+      </div>
+      <div>
+        <div class="footer-col-title">Studio</div>
+        <span class="footer-link">About HAUS</span>
+        <span class="footer-link">Makers</span>
+        <span class="footer-link">Press</span>
+        <span class="footer-link">Sustainability</span>
+      </div>
+      <div>
+        <div class="footer-col-title">Support</div>
+        <span class="footer-link">Shipping</span>
+        <span class="footer-link">Returns</span>
+        <span class="footer-link">Care Guide</span>
+        <span class="footer-link">Contact</span>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 HAUS Design Objects. All rights reserved.</span>
+      <span>// Capstone Project — Full-Stack Architecture Demo</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ── Cart drawer ── -->
+<div class="cart-overlay" id="cartOverlay"></div>
+<div class="cart-drawer" id="cartDrawer">
+  <div class="cart-header">
+    <span class="cart-title">Your Cart</span>
+    <button class="close-btn" id="closeCart">✕</button>
+  </div>
+  <div class="cart-items" id="cartItems"></div>
+  <div class="cart-footer" id="cartFooter"></div>
+</div>
+
+<!-- ── Toast ── -->
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   MODULE: Data — Product Catalog
+══════════════════════════════════════════════════════ */
+const PRODUCTS = [
+  { id:1,  name:'Arc Floor Lamp',       cat:'Lighting',  price:348, was:420,  rating:4.8, reviews:124, emoji:'🪔', tags:['brass','arc','floor'],   desc:'Graceful brass arc lamp with a hand-turned walnut base. Adjustable arm spans 180cm, casting warm diffused light across any reading corner.', badge:'Bestseller' },
+  { id:2,  name:'Linen Throw Blanket',  cat:'Textiles',  price:89,  was:null, rating:4.9, reviews:312, emoji:'🧶', tags:['linen','natural','throw'], desc:'Pure Portuguese linen, stone-washed for immediate softness. Generous 140×200cm drape develops richer character with every wash.' },
+  { id:3,  name:'Stoneware Dinner Set', cat:'Ceramics',  price:210, was:260,  rating:4.7, reviews:89,  emoji:'🍽️', tags:['stoneware','set','dining'], desc:'Wheel-thrown stoneware fired at high temperature for durability. Each of the four settings is uniquely marked by the hand of the maker.', badge:'Sale' },
+  { id:4,  name:'Rattan Lounge Chair',  cat:'Furniture', price:680, was:null, rating:4.6, reviews:47,  emoji:'🪑', tags:['rattan','lounge','natural'], desc:'Hand-woven Indonesian rattan over a steam-bent hardwood frame. Seat cushion in undyed wool felt. A chair that only improves with age.' },
+  { id:5,  name:'Beeswax Pillar Candle',cat:'Ceramics',  price:28,  was:null, rating:5.0, reviews:208, emoji:'🕯️', tags:['beeswax','candle','natural'], desc:'100% pure beeswax, hand-poured in small batches. Burns 60+ hours with a honey-sweet scent and warm amber glow.' },
+  { id:6,  name:'Teak Side Table',      cat:'Furniture', price:295, was:380,  rating:4.5, reviews:63,  emoji:'🪵', tags:['teak','side','table'],  desc:'Reclaimed teak slab on hairpin legs. The grain pattern and natural fissures are unique to each piece — no two are alike.', badge:'Sale' },
+  { id:7,  name:'Pendant Lamp Globe',   cat:'Lighting',  price:175, was:null, rating:4.7, reviews:91,  emoji:'💡', tags:['pendant','globe','glass'], desc:'Mouth-blown borosilicate glass globe with a fabric-wrapped cord. E27 socket accepts any standard bulb up to 60W.' },
+  { id:8,  name:'Wool Cushion Cover',   cat:'Textiles',  price:55,  was:null, rating:4.8, reviews:177, emoji:'🛋️', tags:['wool','cushion','knit'],  desc:'Chunky hand-knit wool cover in undyed natural tones. 50×50cm. Insert not included — pairs beautifully with buckwheat fills.' },
+  { id:9,  name:'Ceramic Vase Trio',    cat:'Ceramics',  price:145, was:165,  rating:4.9, reviews:134, emoji:'🏺', tags:['vase','ceramic','set'],   desc:'Three graduated vases in a matte stone glaze. Heights: 12, 18, and 26cm. Designed to be grouped or scattered through a space.', badge:'Popular' },
+  { id:10, name:'Bookshelf Unit',       cat:'Furniture', price:890, was:null, rating:4.4, reviews:29,  emoji:'📚', tags:['shelf','oak','modular'],  desc:'Solid white oak shelving system with adjustable heights. Modular design allows expansion over time. Concealed wall anchors included.' },
+  { id:11, name:'Table Lamp Ceramic',   cat:'Lighting',  price:220, was:280,  rating:4.6, reviews:55,  emoji:'🏮', tags:['table','ceramic','linen'], desc:'Ceramic base wheel-thrown in our studio, paired with a tailored linen shade. Matte sage glaze. H: 46cm.', badge:'New' },
+  { id:12, name:'Herringbone Rug 2×3',  cat:'Textiles',  price:420, was:520,  rating:4.7, reviews:82,  emoji:'🗺️', tags:['rug','wool','herringbone'], desc:'Hand-woven New Zealand wool in a classic herringbone weave. 200×300cm. Natural undyed tones from cream to charcoal.', badge:'Sale' },
+  { id:13, name:'Oak Dining Table',     cat:'Furniture', price:1240,was:null, rating:4.9, reviews:18,  emoji:'🍴', tags:['dining','oak','table'],   desc:'Solid European oak top on a cross-trestle base. Seats 6–8. Oiled finish that can be refreshed at home with linseed oil.' },
+  { id:14, name:'Bud Vase Set',         cat:'Ceramics',  price:72,  was:null, rating:5.0, reviews:267, emoji:'🌸', tags:['bud','vase','mini'],      desc:'Set of five pinch-pot bud vases in varying heights. Each is unique, glazed in soft earth tones. Perfect for single stems.', badge:'Bestseller' },
+  { id:15, name:'Merino Bed Throw',     cat:'Textiles',  price:165, was:195,  rating:4.8, reviews:143, emoji:'🛏️', tags:['merino','bed','throw'],   desc:'Extra-fine 18.5 micron merino from New Zealand farms. Featherweight yet extraordinarily warm. Dry-clean only.', badge:'Sale' },
+  { id:16, name:'Wall Sconce Brass',    cat:'Lighting',  price:198, was:null, rating:4.5, reviews:41,  emoji:'✨', tags:['sconce','brass','wall'],   desc:'Solid unlacquered brass wall sconce. Will patina naturally over time to a rich warm tone. Hardwired installation required.' },
+];
+
+const CATEGORIES = ['Furniture','Lighting','Ceramics','Textiles'];
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Store — Cart State (localStorage persisted)
+══════════════════════════════════════════════════════ */
+const Store = (() => {
+  const CART_KEY = 'haus_cart';
+  let cart = [];
+
+  function load() {
+    try { cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); }
+    catch { cart = []; }
+  }
+  function save() { localStorage.setItem(CART_KEY, JSON.stringify(cart)); }
+
+  function addItem(productId, qty = 1) {
+    const existing = cart.find(i => i.id === productId);
+    if (existing) existing.qty += qty;
+    else cart.push({ id: productId, qty });
+    save();
+    renderCart();
+    updateCartBadge();
+  }
+
+  function removeItem(productId) {
+    cart = cart.filter(i => i.id !== productId);
+    save(); renderCart(); updateCartBadge();
+  }
+
+  function setQty(productId, qty) {
+    if (qty <= 0) { removeItem(productId); return; }
+    const item = cart.find(i => i.id === productId);
+    if (item) { item.qty = qty; save(); renderCart(); updateCartBadge(); }
+  }
+
+  function getTotal() {
+    return cart.reduce((sum, i) => {
+      const p = PRODUCTS.find(p => p.id === i.id);
+      return sum + (p ? p.price * i.qty : 0);
+    }, 0);
+  }
+
+  function getCount() { return cart.reduce((s, i) => s + i.qty, 0); }
+
+  load();
+  return { addItem, removeItem, setQty, getTotal, getCount, getCart: () => cart };
+})();
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Router — Client-side hash routing
+══════════════════════════════════════════════════════ */
+const Router = (() => {
+  const routes = {};
+
+  function on(path, handler) { routes[path] = handler; }
+
+  function navigate(path, state = {}) {
+    const hash = '#' + path + (Object.keys(state).length ? '?' + new URLSearchParams(state).toString() : '');
+    history.pushState({ path, state }, '', hash);
+    dispatch(path, state);
+  }
+
+  function dispatch(path, state) {
+    const handler = routes[path] || routes['404'];
+    if (handler) handler(state);
+    // Update nav active state
+    document.querySelectorAll('.nav-link').forEach(el => {
+      el.classList.toggle('active', el.dataset.route === path);
+    });
+  }
+
+  function parseHash() {
+    const hash = location.hash.replace('#', '');
+    const [path, qs] = hash.split('?');
+    const state = qs ? Object.fromEntries(new URLSearchParams(qs)) : {};
+    return { path: path || 'home', state };
+  }
+
+  function init() {
+    window.addEventListener('popstate', () => {
+      const { path, state } = parseHash();
+      dispatch(path, state);
+    });
+    const { path, state } = parseHash();
+    dispatch(path, state);
+  }
+
+  return { on, navigate, init };
+})();
+
+/* ══════════════════════════════════════════════════════
+   MODULE: UI Helpers
+══════════════════════════════════════════════════════ */
+function setPage(html) { document.getElementById('page').innerHTML = html; }
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function updateCartBadge() {
+  const count = Store.getCount();
+  const badge = document.getElementById('cartCount');
+  badge.textContent = count;
+  badge.classList.add('bump');
+  setTimeout(() => badge.classList.remove('bump'), 300);
+}
+
+function renderStars(rating) {
+  const full = Math.round(rating);
+  return '★'.repeat(full) + '☆'.repeat(5 - full);
+}
+
+function fmt(price) { return '£' + price.toLocaleString(); }
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Product Card renderer
+══════════════════════════════════════════════════════ */
+function productCardHTML(p, delay = 0) {
+  return `
+    <div class="card-wrap" style="animation-delay:${delay}ms">
+      ${p.badge ? `<div class="card-badge">${p.badge}</div>` : ''}
+      <div class="product-card" data-id="${p.id}">
+        <div class="card-img">${p.emoji}</div>
+        <div class="card-body">
+          <div class="card-cat">${p.cat}</div>
+          <div class="card-name">${p.name}</div>
+          <div class="card-price-row">
+            <div class="card-price">
+              ${p.was ? `<span class="was">${fmt(p.was)}</span>` : ''}${fmt(p.price)}
+            </div>
+            <button class="add-to-cart" data-id="${p.id}">+ Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function attachCardEvents(container) {
+  container.querySelectorAll('.product-card').forEach(card => {
+    card.addEventListener('click', e => {
+      if (e.target.classList.contains('add-to-cart')) return;
+      Router.navigate('product', { id: card.dataset.id });
+    });
+  });
+  container.querySelectorAll('.add-to-cart').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const p = PRODUCTS.find(p => p.id == btn.dataset.id);
+      Store.addItem(+btn.dataset.id);
+      showToast(`${p.name} added to cart`);
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Cart Drawer
+══════════════════════════════════════════════════════ */
+function renderCart() {
+  const cart = Store.getCart();
+  const itemsEl = document.getElementById('cartItems');
+  const footerEl = document.getElementById('cartFooter');
+
+  if (cart.length === 0) {
+    itemsEl.innerHTML = `<div class="cart-empty"><span class="cart-empty-icon">🛍</span>Your cart is empty</div>`;
+    footerEl.innerHTML = '';
+    return;
+  }
+
+  itemsEl.innerHTML = cart.map(item => {
+    const p = PRODUCTS.find(p => p.id === item.id);
+    if (!p) return '';
+    return `
+      <div class="cart-item">
+        <div class="ci-emoji">${p.emoji}</div>
+        <div class="ci-info">
+          <div class="ci-name">${p.name}</div>
+          <div class="ci-price">${fmt(p.price)}</div>
+          <div class="ci-controls">
+            <button class="ci-btn" data-action="dec" data-id="${p.id}">−</button>
+            <span class="ci-qty">${item.qty}</span>
+            <button class="ci-btn" data-action="inc" data-id="${p.id}">+</button>
+            <button class="ci-remove" data-id="${p.id}" title="Remove">✕</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const subtotal = Store.getTotal();
+  const shipping = subtotal > 200 ? 0 : 12;
+  footerEl.innerHTML = `
+    <div class="cart-subtotal"><span>Subtotal</span><span>${fmt(subtotal)}</span></div>
+    <div class="cart-subtotal"><span>Shipping</span><span>${shipping === 0 ? 'Free' : fmt(shipping)}</span></div>
+    <div class="cart-total"><span>Total</span><span>${fmt(subtotal + shipping)}</span></div>
+    <button class="checkout-btn">Proceed to Checkout →</button>
+    ${subtotal < 200 ? `<p style="font-size:.7rem;color:var(--muted);text-align:center;margin-top:.5rem">Add ${fmt(200 - subtotal)} more for free shipping</p>` : ''}
+  `;
+
+  // Cart events
+  itemsEl.querySelectorAll('.ci-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = +btn.dataset.id;
+      const item = Store.getCart().find(i => i.id === id);
+      if (!item) return;
+      Store.setQty(id, item.qty + (btn.dataset.action === 'inc' ? 1 : -1));
+    });
+  });
+  itemsEl.querySelectorAll('.ci-remove').forEach(btn => {
+    btn.addEventListener('click', () => Store.removeItem(+btn.dataset.id));
+  });
+  footerEl.querySelector('.checkout-btn').addEventListener('click', () => {
+    showToast('Checkout coming soon — this is a demo!');
+  });
+}
+
+function openCart()  {
+  renderCart();
+  document.getElementById('cartDrawer').classList.add('open');
+  document.getElementById('cartOverlay').classList.add('open');
+}
+function closeCart() {
+  document.getElementById('cartDrawer').classList.remove('open');
+  document.getElementById('cartOverlay').classList.remove('open');
+}
+
+/* ══════════════════════════════════════════════════════
+   PAGE: Home
+══════════════════════════════════════════════════════ */
+function renderHome() {
+  const featured = PRODUCTS.filter(p => p.badge === 'Bestseller' || p.badge === 'Popular').slice(0, 4);
+  const newIn = PRODUCTS.filter(p => p.badge === 'New' || !p.badge).slice(0, 4);
+
+  setPage(`
+    <div class="hero">
+      <div class="hero-left">
+        <div class="hero-eyebrow">New Collection — Summer 2026</div>
+        <h2 class="hero-h1">Objects made to<br><em>last a lifetime</em></h2>
+        <p class="hero-sub">A curated edit of furniture, lighting, ceramics and textiles — selected for their craft, material honesty, and enduring form.</p>
+        <button class="hero-cta" data-route="catalog">Explore Catalog →</button>
+      </div>
+      <div class="hero-right">
+        ${CATEGORIES.map(cat => `
+          <div class="hero-tile" data-route="catalog" data-cat="${cat}">
+            <div class="hero-tile-icon">${{Furniture:'🪑',Lighting:'💡',Ceramics:'🏺',Textiles:'🧶'}[cat]}</div>
+            <div class="hero-tile-label">${cat}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="featured-strip">
+      <div class="section-header">
+        <h2 class="section-title">Bestsellers</h2>
+        <span class="section-sub">Most loved this season</span>
+      </div>
+      <div class="strip-grid" id="featuredGrid">
+        ${featured.map((p,i) => productCardHTML(p, i*80)).join('')}
+      </div>
+    </div>
+
+    <div class="featured-strip">
+      <div class="section-header">
+        <h2 class="section-title">New Arrivals</h2>
+        <span class="section-sub">Just landed</span>
+      </div>
+      <div class="strip-grid" id="newGrid">
+        ${newIn.map((p,i) => productCardHTML(p, i*80)).join('')}
+      </div>
+    </div>
+  `);
+
+  attachCardEvents(document.getElementById('page'));
+}
+
+/* ══════════════════════════════════════════════════════
+   PAGE: Catalog
+══════════════════════════════════════════════════════ */
+function renderCatalog({ cat = '', sort = 'default', maxPrice = '9999' } = {}) {
+  let activeCat = cat;
+  let activeSort = sort;
+  let maxP = +maxPrice || 9999;
+
+  function getFiltered() {
+    let list = [...PRODUCTS];
+    if (activeCat) list = list.filter(p => p.cat === activeCat);
+    list = list.filter(p => p.price <= maxP);
+    if (activeSort === 'price-asc')  list.sort((a,b) => a.price - b.price);
+    if (activeSort === 'price-desc') list.sort((a,b) => b.price - a.price);
+    if (activeSort === 'rating')     list.sort((a,b) => b.rating - a.rating);
+    if (activeSort === 'name')       list.sort((a,b) => a.name.localeCompare(b.name));
+    return list;
+  }
+
+  function renderGrid() {
+    const filtered = getFiltered();
+    const grid = document.getElementById('catalogGrid');
+    const count = document.getElementById('resultCount');
+    if (!grid) return;
+    count.textContent = `${filtered.length} object${filtered.length !== 1 ? 's' : ''}`;
+    grid.innerHTML = filtered.length
+      ? filtered.map((p,i) => productCardHTML(p, i*40)).join('')
+      : `<p style="color:var(--muted);grid-column:1/-1;padding:2rem">No objects match your filters.</p>`;
+    attachCardEvents(grid);
+  }
+
+  const maxProductPrice = Math.max(...PRODUCTS.map(p => p.price));
+
+  setPage(`
+    <div class="catalog-layout">
+      <aside class="sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-title">Category</div>
+          <div class="filter-option cat-btn ${!activeCat ? 'active' : ''}" data-cat="">All Objects</div>
+          ${CATEGORIES.map(c => `
+            <div class="filter-option cat-btn ${activeCat === c ? 'active' : ''}" data-cat="${c}">${c}</div>
+          `).join('')}
+        </div>
+        <div class="sidebar-section">
+          <div class="sidebar-title">Max Price</div>
+          <input type="range" id="priceRange" min="20" max="${maxProductPrice}" value="${Math.min(maxP, maxProductPrice)}" step="10">
+          <div class="price-row">Up to <strong id="priceLabel">${fmt(Math.min(maxP, maxProductPrice))}</strong></div>
+        </div>
+      </aside>
+      <div class="catalog-main">
+        <div class="catalog-toolbar">
+          <span class="result-count" id="resultCount"></span>
+          <select class="sort-select" id="sortSelect">
+            <option value="default">Sort: Featured</option>
+            <option value="price-asc" ${activeSort==='price-asc'?'selected':''}>Price: Low to High</option>
+            <option value="price-desc" ${activeSort==='price-desc'?'selected':''}>Price: High to Low</option>
+            <option value="rating" ${activeSort==='rating'?'selected':''}>Top Rated</option>
+            <option value="name" ${activeSort==='name'?'selected':''}>Name A–Z</option>
+          </select>
+        </div>
+        <div class="catalog-grid" id="catalogGrid"></div>
+      </div>
+    </div>
+  `);
+
+  renderGrid();
+
+  // Filter events
+  document.querySelectorAll('.cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCat = btn.dataset.cat;
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === activeCat));
+      renderGrid();
+    });
+  });
+
+  const priceRange = document.getElementById('priceRange');
+  const priceLabel = document.getElementById('priceLabel');
+  priceRange.addEventListener('input', () => {
+    maxP = +priceRange.value;
+    priceLabel.textContent = fmt(maxP);
+    renderGrid();
+  });
+
+  document.getElementById('sortSelect').addEventListener('change', e => {
+    activeSort = e.target.value;
+    renderGrid();
+  });
+}
+
+/* ══════════════════════════════════════════════════════
+   PAGE: Product Detail
+══════════════════════════════════════════════════════ */
+function renderProduct({ id } = {}) {
+  const p = PRODUCTS.find(p => p.id == id);
+  if (!p) { Router.navigate('catalog'); return; }
+
+  let qty = 1;
+  const related = PRODUCTS.filter(r => r.cat === p.cat && r.id !== p.id).slice(0,4);
+
+  setPage(`
+    <div style="max-width:1000px;margin:0 auto;padding:2rem 2rem 0">
+      <button class="back-btn" id="backBtn">← Back to Catalog</button>
+    </div>
+    <div class="product-detail">
+      <div class="detail-img-wrap">${p.emoji}</div>
+      <div>
+        <div class="detail-category">${p.cat}</div>
+        <h1 class="detail-name">${p.name}</h1>
+        <div class="detail-rating">
+          <span class="stars">${renderStars(p.rating)}</span>
+          <span>${p.rating} (${p.reviews} reviews)</span>
+        </div>
+        <div class="detail-price">${fmt(p.price)}</div>
+        ${p.was ? `<div class="detail-was">Was ${fmt(p.was)} — Save ${fmt(p.was - p.price)}</div>` : ''}
+        <p class="detail-desc">${p.desc}</p>
+        <div class="qty-row">
+          <div class="qty-ctrl">
+            <button class="qty-btn" id="qtyDec">−</button>
+            <span class="qty-val" id="qtyVal">1</span>
+            <button class="qty-btn" id="qtyInc">+</button>
+          </div>
+          <button class="detail-add-btn" id="detailAdd">Add to Cart — ${fmt(p.price)}</button>
+        </div>
+        <div class="detail-tags">${p.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>
+      </div>
+    </div>
+
+    ${related.length ? `
+      <div class="featured-strip" style="border-top:1px solid var(--border)">
+        <div class="section-header">
+          <h2 class="section-title">More in ${p.cat}</h2>
+        </div>
+        <div class="strip-grid" id="relatedGrid">
+          ${related.map((r,i) => productCardHTML(r, i*80)).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `);
+
+  document.getElementById('backBtn').addEventListener('click', () => Router.navigate('catalog'));
+
+  document.getElementById('qtyDec').addEventListener('click', () => {
+    if (qty > 1) { qty--; document.getElementById('qtyVal').textContent = qty; }
+  });
+  document.getElementById('qtyInc').addEventListener('click', () => {
+    qty++;
+    document.getElementById('qtyVal').textContent = qty;
+  });
+  document.getElementById('detailAdd').addEventListener('click', () => {
+    Store.addItem(p.id, qty);
+    showToast(`${p.name} ×${qty} added to cart`);
+    openCart();
+  });
+
+  const relGrid = document.getElementById('relatedGrid');
+  if (relGrid) attachCardEvents(relGrid);
+}
+
+/* ══════════════════════════════════════════════════════
+   PAGE: Search Results
+══════════════════════════════════════════════════════ */
+function renderSearch({ q = '' } = {}) {
+  const query = q.toLowerCase().trim();
+  const results = PRODUCTS.filter(p =>
+    p.name.toLowerCase().includes(query) ||
+    p.cat.toLowerCase().includes(query)  ||
+    p.tags.some(t => t.includes(query))  ||
+    p.desc.toLowerCase().includes(query)
+  );
+
+  setPage(`
+    <div class="search-page">
+      <h2 class="search-heading">Results for "<em>${q}</em>"</h2>
+      <p style="color:var(--muted);font-size:.78rem;margin-bottom:2rem">${results.length} object${results.length !== 1 ? 's' : ''} found</p>
+      ${results.length
+        ? `<div class="catalog-grid">${results.map((p,i) => productCardHTML(p, i*50)).join('')}</div>`
+        : `<div class="no-results">No objects found for "${q}"</div>`}
+    </div>
+  `);
+  attachCardEvents(document.getElementById('page'));
+}
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Router — Route Registration
+══════════════════════════════════════════════════════ */
+Router.on('home',    renderHome);
+Router.on('catalog', renderCatalog);
+Router.on('product', renderProduct);
+Router.on('search',  renderSearch);
+Router.on('404',     renderHome);
+
+/* ══════════════════════════════════════════════════════
+   Global Event Delegation
+══════════════════════════════════════════════════════ */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-route]');
+  if (el) {
+    const route = el.dataset.route;
+    const cat = el.dataset.cat || '';
+    Router.navigate(route, cat ? { cat } : {});
+  }
+});
+
+// Search
+let searchDebounce;
+document.getElementById('globalSearch').addEventListener('input', e => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    const q = e.target.value.trim();
+    if (q) Router.navigate('search', { q });
+  }, 350);
+});
+document.getElementById('globalSearch').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const q = e.target.value.trim();
+    if (q) { clearTimeout(searchDebounce); Router.navigate('search', { q }); }
+  }
+});
+
+// Cart
+document.getElementById('cartBtn').addEventListener('click', openCart);
+document.getElementById('closeCart').addEventListener('click', closeCart);
+document.getElementById('cartOverlay').addEventListener('click', closeCart);
+
+/* ══════════════════════════════════════════════════════
+   Boot
+══════════════════════════════════════════════════════ */
+updateCartBadge();
+Router.init();
+</script>
+</body>
+</html>
